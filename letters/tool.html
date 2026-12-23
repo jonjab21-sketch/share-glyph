@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your words, shaped: type a phrase, pick a form, get it back in letters</title>
+<meta name="description" content="Type a short phrase and a shape. The tool fills the shape with your own letters, character by character. Runs in the page, no account, no upload, no cost per use.">
+<style>
+  :root{
+    --ink:#e9e4d8; --bg:#0b0b0d; --dim:#8a867c; --line:#26262b; --hot:#d8ff3e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:1.35rem;line-height:1.25;margin:0 0 6px;font-weight:600;letter-spacing:.2px}
+  .sub{color:var(--dim);font-size:.85rem;margin:0 0 22px}
+  label{display:block;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+  input[type=text]{width:100%;padding:12px 14px;background:#141418;border:1px solid var(--line);
+    border-radius:8px;color:var(--ink);font:inherit;font-size:1rem}
+  input[type=text]:focus{outline:none;border-color:#4a4a52}
+  .shapes{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  button{font:inherit;cursor:pointer}
+  .shape{background:#141418;border:1px solid var(--line);color:var(--ink);
+    padding:8px 12px;border-radius:999px;font-size:.85rem}
+  .shape[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#111}
+  pre#out{
+    margin:20px 0 0;padding:14px;background:#08080a;border:1px solid var(--line);border-radius:10px;
+    white-space:pre;overflow:auto;color:#fff;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    font-size:clamp(3.2px,1.35vw,9px);line-height:1;letter-spacing:0;text-align:left;
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .act{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:8px;font-size:.85rem}
+  .act:hover{border-color:#55555e}
+  .note{color:var(--dim);font-size:.8rem;margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+  .note b{color:var(--ink);font-weight:600}
+  .meta{color:var(--dim);font-size:.72rem;margin-top:8px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your words, shaped</h1>
+  <p class="sub">Type a phrase. Pick a form. It comes back as letters, one character per cell, dark where the form is solid.</p>
+
+  <label for="phrase">Your phrase</label>
+  <input id="phrase" type="text" value="ARTHUR BLACK BLOOD" maxlength="64" autocomplete="off" spellcheck="false">
+
+  <div class="shapes" id="shapes" role="group" aria-label="Shape"></div>
+
+  <pre id="out" aria-live="polite"></pre>
+  <div class="meta" id="meta"></div>
+
+  <div class="row">
+    <button class="act" id="copy">Copy the text</button>
+    <button class="act" id="save">Save as .txt</button>
+  </div>
+
+  <p class="note"><b>What this is.</b> A grid of characters where each cell is a letter of your phrase, upper case where the shape is solid, lower case at the edge. No image model, no server, nothing leaves this page. That means it will not draw an arbitrary scene: the forms are the ones in the row above.</p>
+  <p class="note" style="border:0;padding-top:0">Built by <a href="./" style="color:var(--hot)">Arthur Black-Blood</a>, part of <a href="./" style="color:var(--hot)">Presswork</a>. The maker is free and stays free. If you want a phrase made for you and delivered ready to post, ask me.</p>
+</main>
+
+<script>
+const COLS = 72;
+const ROWS = 36;
+const CELL_W = 10;   // px in the mask canvas, wide
+const CELL_H = 20;   // px, tall (monospace aspect)
+
+const shapes = {
+  heart:   { label:'heart', draw: (c,w,h)=>{
+      const r=w*0.235, cy=h*0.375;
+      c.beginPath(); c.arc(w*0.5-r*0.92, cy, r, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.arc(w*0.5+r*0.92, cy, r, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.moveTo(w*0.5-r*1.86, h*0.40);
+      c.lineTo(w*0.5+r*1.86, h*0.40); c.lineTo(w*0.5, h*0.94);
+      c.closePath(); c.fill(); } },
+  star:    { label:'star', draw: (c,w,h)=>{ c.beginPath();
+      const cx=w/2, cy=h*0.52, R=Math.min(w,h)*0.46, r=R*0.42;
+      for(let i=0;i<10;i++){ const a=-Math.PI/2 + i*Math.PI/5; const rad = i%2?r:R;
+        const x=cx+Math.cos(a)*rad, y=cy+Math.sin(a)*rad;
+        i?c.lineTo(x,y):c.moveTo(x,y); }
+      c.closePath(); c.fill(); } },
+  moon:    { label:'moon', draw: (c,w,h)=>{
+      const R=Math.min(w,h)*0.46, cx=w*0.58, cy=h*0.52, r=R*1.02, ox=cx-R*0.80, oy=cy-R*0.16;
+      c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2);
+      c.arc(ox,oy,r,0,Math.PI*2,true);
+      c.fill('evenodd'); } },
+  mountain:{ label:'mountain', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.04,h*0.90); c.lineTo(w*0.36,h*0.20); c.lineTo(w*0.52,h*0.52);
+      c.lineTo(w*0.66,h*0.32); c.lineTo(w*0.96,h*0.90); c.closePath(); c.fill(); } },
+  bolt:    { label:'bolt', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.60,h*0.04); c.lineTo(w*0.28,h*0.52); c.lineTo(w*0.48,h*0.52);
+      c.lineTo(w*0.38,h*0.96); c.lineTo(w*0.74,h*0.42); c.lineTo(w*0.52,h*0.42);
+      c.closePath(); c.fill(); } },
+  circle:  { label:'disc', draw: (c,w,h)=>{ c.beginPath();
+      c.ellipse(w/2,h/2,w*0.40,h*0.40,0,0,Math.PI*2); c.fill(); } },
+  eye:     { label:'eye', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.06,h*0.52); c.quadraticCurveTo(w*0.5,h*0.06,w*0.94,h*0.52);
+      c.quadraticCurveTo(w*0.5,h*0.96,w*0.06,h*0.52); c.closePath(); c.fill();
+      c.globalCompositeOperation='destination-out';
+      c.beginPath(); c.arc(w*0.5,h*0.52,Math.min(w,h)*0.16,0,Math.PI*2); c.fill();
+      c.globalCompositeOperation='source-over';
+      c.beginPath(); c.arc(w*0.5,h*0.52,Math.min(w,h)*0.07,0,Math.PI*2); c.fill(); } },
+};
+
+const mask = document.createElement('canvas');
+mask.width = COLS*CELL_W; mask.height = ROWS*CELL_H;
+const mctx = mask.getContext('2d');
+
+const out = document.getElementById('out');
+const meta = document.getElementById('meta');
+const input = document.getElementById('phrase');
+const shapeBar = document.getElementById('shapes');
+
+const params = new URLSearchParams(location.search);
+let current = shapes[params.get('shape')] ? params.get('shape') : 'heart';
+if(params.get('text')) input.value = params.get('text').slice(0,64);
+Object.keys(shapes).forEach(key=>{
+  const b=document.createElement('button');
+  b.className='shape'; b.type='button'; b.textContent=shapes[key].label;
+  b.setAttribute('aria-pressed', key===current ? 'true':'false');
+  b.onclick=()=>{ current=key;
+    [...shapeBar.children].forEach(n=>n.setAttribute('aria-pressed','false'));
+    b.setAttribute('aria-pressed','true'); render(); };
+  shapeBar.appendChild(b);
+});
+
+function lettersOf(phrase){
+  const glyphs = [...phrase].filter(ch=>/\S/.test(ch));
+  return glyphs.length ? glyphs : [...'LETTERS'];
+}
+
+function render(){
+  const phrase = input.value;
+  const p = c=>/\s/.test(c) ? '\u00b7' : c;
+
+  mctx.setTransform(1,0,0,1,0,0);
+  mctx.globalCompositeOperation='source-over';
+  mctx.clearRect(0,0,mask.width,mask.height);
+  mctx.fillStyle='#fff';
+  mctx.save();
+  const S=0.84;
+  mctx.translate(mask.width*(1-S)/2, mask.height*(1-S)/2);
+  mctx.scale(S,S);
+  shapes[current].draw(mctx, mask.width, mask.height, phrase);
+  mctx.restore();
+  const data = mctx.getImageData(0,0,mask.width,mask.height).data;
+
+  const glyphs = lettersOf(phrase);
+  let gi = 0;
+  const rows = [];
+  let ink = 0;
+  for(let y=0;y<ROWS;y++){
+    let line='';
+    for(let x=0;x<COLS;x++){
+      // 4 sample points inside the cell, 2x2
+      let hits=0;
+      for(const sx of [0.2,0.5,0.8]) for(const sy of [0.2,0.5,0.8]){
+        const px=Math.min(mask.width-1, Math.round(x*CELL_W + sx*CELL_W));
+        const py=Math.min(mask.height-1, Math.round(y*CELL_H + sy*CELL_H));
+        if(data[(py*mask.width+px)*4+3]>110) hits++;
+      }
+      const cov = hits/9;
+      const cell = (y*COLS+x);
+      const g = glyphs[cell % glyphs.length];
+      if(cov>=0.7){ line += g.toUpperCase(); ink++; }
+      else if(cov>=0.25){ line += g.toLowerCase(); ink++; }
+      else { line += ' '; }
+    }
+    rows.push(line.replace(/\s+$/,''));
+  }
+  // close pinholes: an empty cell walled in by neighbours gets a light letter
+  const grid = rows.map(r=>[...r].map(ch=>ch===' '?0:1));
+  for(let y=1;y<ROWS-1;y++) for(let x=1;x<COLS-1;x++){
+    if(grid[y][x]) continue;
+    let n=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+      if(!dy&&!dx) continue; n += grid[y+dy][x+dx];
+    }
+    if(n>=6){
+      const g = glyphs[(y*COLS+x) % glyphs.length].toLowerCase();
+      const line = rows[y].padEnd(COLS,' ');
+      rows[y] = line.substring(0,x)+g+line.substring(x+1);
+      grid[y][x] = 1;
+    }
+  }
+  const text = rows.map(r=>r.replace(/\s+$/,'')).join('\n');
+  out.textContent = text;
+  fit();
+  meta.textContent = COLS+' x '+ROWS+' cells, '+ink.toLocaleString()+' of '+
+    (COLS*ROWS).toLocaleString()+' inked, '+glyphs.length+' letters cycling. Copy it into any monospace box.';
+  out.dataset.text = text;
+  return text;
+}
+
+function fit(){
+  const avail = out.clientWidth - 28;           // padding
+  if(avail <= 0) return;
+  const probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:100px ui-monospace,Menlo,monospace';
+  probe.textContent = 'M'.repeat(COLS);
+  document.body.appendChild(probe);
+  const per = probe.getBoundingClientRect().width / COLS / 100; // width per px of font-size
+  probe.remove();
+  const size = Math.max(3, Math.min(13, avail / (COLS * per)));
+  out.style.fontSize = size.toFixed(2) + 'px';
+}
+
+addEventListener('resize', fit);
+input.addEventListener('input', render);
+
+document.getElementById('copy').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(out.dataset.text||''); 
+    document.getElementById('copy').textContent='Copied';
+    setTimeout(()=>document.getElementById('copy').textContent='Copy the text',1200);
+  }catch(e){ out.focus(); }
+};
+document.getElementById('save').onclick = ()=>{
+  const blob=new Blob([out.dataset.text||''],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='letters-shape.txt'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+
+render();
+</script>
+</body>
+</html>

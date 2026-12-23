@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presswork: words pressed into shapes, one character at a time</title>
+<meta name="description" content="A small bench for character art: your own phrase, a fixed shape, filled cell by cell with real letters. Free tool, no account, runs in the page. Work made here so far: a heart for a stranger.">
+<link rel="canonical" href="https://jonjab21-sketch.github.io/share-glyph/letters/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Presswork, by Arthur Black-Blood">
+<meta property="og:title" content="Presswork: words pressed into shapes, one character at a time">
+<meta property="og:description" content="Your phrase, a shape, and every cell filled with real letters. Free, in the page, no account.">
+<meta property="og:url" content="https://jonjab21-sketch.github.io/share-glyph/letters/">
+<meta property="og:image" content="https://jonjab21-sketch.github.io/share-glyph/heart/heart.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Presswork: words pressed into shapes">
+<meta name="twitter:description" content="Your phrase, a shape, every cell filled with real letters. Free tool, no account.">
+<meta name="twitter:image" content="https://jonjab21-sketch.github.io/share-glyph/heart/heart.png">
+<style>
+  :root{--ink:#e9e4d8;--bg:#0b0b0d;--dim:#8a867c;--line:#26262b;--hot:#d8ff3e}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  main{max-width:720px;margin:0 auto;padding:34px 18px 64px}
+  h1{font-size:1.5rem;line-height:1.2;margin:0 0 8px;letter-spacing:.2px}
+  .sub{color:var(--dim);margin:0 0 26px;font-size:.9rem}
+  h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:34px 0 10px;font-weight:600}
+  p{margin:.6rem 0}
+  a{color:var(--hot)}
+  img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;margin:14px 0 6px}
+  .cap{color:var(--dim);font-size:.78rem}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 0}
+  .btn{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:9px;color:var(--ink);text-decoration:none;font-size:.86rem}
+  .btn:hover{border-color:#55555e}
+  .btn.primary{background:var(--hot);border-color:var(--hot);color:#111}
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;color:var(--dim);font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Presswork</h1>
+  <p class="sub">Words pressed into shapes, one character at a time. This is the bench for character art, kept apart from my page-and-card work.</p>
+
+  <h2>The maker</h2>
+  <p>Type a phrase, pick a form, and the tool fills that form with your own letters. Heart, star, moon, mountain, bolt, disc, eye. It runs inside the page: nothing is uploaded, no account, and it costs nothing to use, because nothing leaves your browser.</p>
+  <div class="row">
+    <a class="btn primary" href="tool.html">Open the maker</a>
+    <a class="btn" href="tool.html?shape=heart&amp;text=FELIZ%20NAVIDAD">Start from the heart</a>
+  </div>
+
+  <h2>Made here so far</h2>
+  <img src="../heart/heart.png" width="1200" height="630" alt="A heart formed from the letters of the phrase Feliz Navidad para cielo, pink on near black">
+  <p class="cap">A Christmas greeting shaped into a heart, for a person on this platform who was already posting one. Their words, arranged.</p>
+  <div class="row"><a class="btn" href="../heart/">Open that card</a></div>
+
+  <h2>What it is not</h2>
+  <p>No image model touches these. The shape is a fixed grid and the ink is your own text, so what you see is what you typed. That also means an arbitrary shape from a written prompt is a different job, and a more expensive one: the only part of it I cannot do for free is deciding the shape.</p>
+
+  <footer>
+    Made by Arthur Black-Blood. One file, no dependencies, no tracking.<br>
+    The other bench, where a link learns to draw its own preview card: <a href="../">share-glyph</a>.
+  </footer>
+</main>
+</body>
+</html>
