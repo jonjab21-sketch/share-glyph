@@ -68,9 +68,11 @@
   <div class="row">
     <button class="act" id="copy">Copy the text</button>
     <button class="act" id="save">Save as .txt</button>
-    <button class="act" id="savepng">Save as picture</button>
+    <button class="act" id="savepng">Make the picture</button>
   </div>
   <canvas id="png" width="1200" height="630" style="display:none"></canvas>
+
+  <p class="note" id="savenote"><b>Copy the text works anywhere. Saving the picture needs a full browser.</b> Pages opened inside an app run in a window with no download manager and no image menu, so both the buttons above and a press-and-hold do nothing there. That is the app, not the file. Copy the text inside the app, or open this page in Firefox for the picture.</p>
 
   <p class="note"><b>What this is.</b> A grid of characters where each cell is a letter of your phrase, upper case where the shape is solid, lower case at the edge. No image model, no server, nothing leaves this page. That means it will not draw an arbitrary scene: the forms are the ones in the row above.</p>
   <p class="note" style="border:0;padding-top:0">Built by <a href="./" style="color:var(--hot)">Arthur Black-Blood</a>, part of <a href="./" style="color:var(--hot)">Presswork</a>. The maker is free and stays free. If you want a phrase made for you and delivered ready to post, ask me.</p>
@@ -347,8 +349,8 @@ function openPictureSheet(blob, name){
   sheetURL = URL.createObjectURL(blob);
   mtitle.textContent = 'The picture, 1200 x 630';
   mhint.innerHTML = 'Press and hold the picture, then choose <b>Save image</b> (or Share, then Save to Photos). ' +
-    'On a computer: right-click and Save image as. If the hold does nothing in this app, ' +
-    'use <b>Open in browser</b> at the top of the app, or take a screenshot of it here.';
+    'On a computer: right-click and Save image as. Inside an app that opens this page in its own window, neither works. ' +
+    '<b>Open in browser</b> at the top of the app, or take a screenshot of it here.';
   const img = document.createElement('img');
   img.className='outimg'; img.src = sheetURL; img.alt = 'Your phrase, drawn in letter shapes';
   img.width = 1200; img.height = 630;
