@@ -253,11 +253,7 @@ document.getElementById('copy').onclick = async ()=>{
     setTimeout(()=>document.getElementById('copy').textContent='Copy the text',1200);
   }catch(e){ out.focus(); }
 };
-/* ---- delivery sheet -------------------------------------------------
-   A silent <a download> is not a download. Inside an in-app browser there
-   is often no download manager behind the click, so nothing happens and the
-   visitor is left guessing. So the button always SHOWS the thing, and the
-   saving is a gesture the person can see themselves doing. */
+/* delivery sheet: show the finished thing, let the person save it themselves */
 const modal = document.getElementById('modal');
 const mtitle = document.getElementById('mtitle');
 const mhint  = document.getElementById('mhint');
