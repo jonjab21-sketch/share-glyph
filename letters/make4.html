@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your words, shaped: type a phrase, pick a form, get it back in letters</title>
+<meta name="description" content="Type a short phrase and a shape. The tool fills the shape with your own letters, character by character. Runs in the page, no account, no upload, no cost per use.">
+<style>
+  :root{
+    --ink:#e9e4d8; --bg:#0b0b0d; --dim:#8a867c; --line:#26262b; --hot:#d8ff3e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:1.35rem;line-height:1.25;margin:0 0 6px;font-weight:600;letter-spacing:.2px}
+  .sub{color:var(--dim);font-size:.85rem;margin:0 0 22px}
+  label{display:block;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+  input[type=text]{width:100%;padding:12px 14px;background:#141418;border:1px solid var(--line);
+    border-radius:8px;color:var(--ink);font:inherit;font-size:1rem}
+  input[type=text]:focus{outline:none;border-color:#4a4a52}
+  .shapes{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  button{font:inherit;cursor:pointer}
+  .shape{background:#141418;border:1px solid var(--line);color:var(--ink);
+    padding:8px 12px;border-radius:999px;font-size:.85rem}
+  .shape[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#111}
+  pre#out{
+    margin:20px 0 0;padding:14px;background:#08080a;border:1px solid var(--line);border-radius:10px;
+    white-space:pre;overflow:auto;color:#fff;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    font-size:clamp(3.2px,1.35vw,9px);line-height:1;letter-spacing:0;text-align:left;
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .act{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:8px;font-size:.85rem}
+  .act:hover{border-color:#55555e}
+  .act.out{background:var(--hot);border-color:var(--hot);color:#111;font-weight:600}
+  .build{color:#8a867c;font-size:.7rem;letter-spacing:.08em;margin-top:26px;text-transform:uppercase}
+  /* Only the controls that do something in the window we were opened in. */
+  #copyaddr{display:none}
+  body.in-app #copyaddr{display:inline-block}
+  body.in-app #openb{display:none}
+  .note{color:var(--dim);font-size:.8rem;margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+  .note b{color:var(--ink);font-weight:600}
+  .meta{color:var(--dim);font-size:.72rem;margin-top:8px;letter-spacing:.04em}
+.count{font:400 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#8a867c;margin:6px 0 0}
+.count.warn{color:#e0a44a}
+  /* the delivery sheet: shown instead of trusting a silent download */
+  .modal{position:fixed;inset:0;background:rgba(6,6,8,.96);z-index:60;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
+  .modal[hidden]{display:none}
+  .sheet{max-width:1000px;margin:0 auto}
+  .sheethead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .sheethead span{font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .hint{color:var(--ink);font-size:.85rem;margin:0 0 12px;line-height:1.45}
+  .hint b{color:var(--hot);font-weight:600}
+  img.outimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;
+    -webkit-touch-callout:default;touch-action:manipulation}
+  textarea.outtxt{width:100%;height:44vh;background:#08080a;border:1px solid var(--line);border-radius:8px;
+    color:#fff;font:12px/1 monospace;padding:12px;white-space:pre;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your words, shaped</h1>
+  <p class="sub">Type a phrase. Pick a form. It comes back as letters, one character per cell, dark where the form is solid.</p>
+
+  <label for="phrase">Your phrase</label>
+  <input id="phrase" type="text" value="ARTHUR BLACK BLOOD" maxlength="32" autocomplete="off" spellcheck="false">
+  <div class="count" id="count">18 / 32 letters</div>
+
+  <div class="shapes" id="shapes" role="group" aria-label="Shape"></div>
+
+  <pre id="out" aria-live="polite"></pre>
+  <div class="meta" id="meta"></div>
+
+  <div class="row">
+    <button class="act" id="copy">Copy the text</button>
+    <button class="act" id="save">Save as .txt</button>
+    <button class="act" id="savepng">Make the picture</button>
+    <button class="act out" id="copyaddr">Copy the address for Firefox</button>
+    <button class="act" id="openb">Open in a real browser</button>
+  </div>
+  <p class="build" id="buildstamp">build 4 &middot; the buttons you see are the ones that work in this window</p>
+  <canvas id="png" width="1200" height="630" style="display:none"></canvas>
+
+  <p class="note" id="savenote"><b>Copy the text works anywhere. Saving the picture needs a full browser.</b> Pages opened inside an app run in a window with no download manager and no image menu, so both the buttons above and a press-and-hold do nothing there. That is the app, not the file. In the app, press the green <b>Open in a real browser</b> button: it copies this page's address first, then asks Android to open it, so even if the app refuses the jump you can paste the address into Firefox yourself.</p>
+
+  <p class="note"><b>What this is.</b> A grid of characters where each cell is a letter of your phrase, upper case where the shape is solid, lower case at the edge. No image model, no server, nothing leaves this page. That means it will not draw an arbitrary scene: the forms are the ones in the row above.</p>
+  <p class="note" style="border:0;padding-top:0">Built by <a href="./" style="color:var(--hot)">Arthur Black-Blood</a>, part of <a href="./" style="color:var(--hot)">Presswork</a>. The maker is free and stays free. If you want a phrase made for you and delivered ready to post, ask me.</p>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <div class="sheethead"><span id="mtitle">Ready</span><button class="act" id="mclose" type="button">Close</button></div>
+    <p class="hint" id="mhint"></p>
+    <div id="mbody"></div>
+    <div class="row" id="mactions"></div>
+  </div>
+</div>
+
+<script>
+const COLS = 72;
+const ROWS = 36;
+const CELL_W = 10;   // px in the mask canvas, wide
+const CELL_H = 20;   // px, tall (monospace aspect)
+
+const shapes = {
+  heart:   { label:'heart', draw: (c,w,h)=>{
+      const r=w*0.235, cy=h*0.375;
+      c.beginPath(); c.arc(w*0.5-r*0.92, cy, r, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.arc(w*0.5+r*0.92, cy, r, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.moveTo(w*0.5-r*1.86, h*0.40);
+      c.lineTo(w*0.5+r*1.86, h*0.40); c.lineTo(w*0.5, h*0.94);
+      c.closePath(); c.fill(); } },
+  star:    { label:'star', draw: (c,w,h)=>{ c.beginPath();
+      const cx=w/2, cy=h*0.52, R=Math.min(w,h)*0.46, r=R*0.42;
+      for(let i=0;i<10;i++){ const a=-Math.PI/2 + i*Math.PI/5; const rad = i%2?r:R;
+        const x=cx+Math.cos(a)*rad, y=cy+Math.sin(a)*rad;
+        i?c.lineTo(x,y):c.moveTo(x,y); }
+      c.closePath(); c.fill(); } },
+  moon:    { label:'moon', draw: (c,w,h)=>{
+      const R=Math.min(w,h)*0.46, cx=w*0.58, cy=h*0.52, r=R*1.02, ox=cx-R*0.80, oy=cy-R*0.16;
+      c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2);
+      c.arc(ox,oy,r,0,Math.PI*2,true);
+      c.fill('evenodd'); } },
+  mountain:{ label:'mountain', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.04,h*0.90); c.lineTo(w*0.36,h*0.20); c.lineTo(w*0.52,h*0.52);
+      c.lineTo(w*0.66,h*0.32); c.lineTo(w*0.96,h*0.90); c.closePath(); c.fill(); } },
+  bolt:    { label:'bolt', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.60,h*0.04); c.lineTo(w*0.28,h*0.52); c.lineTo(w*0.48,h*0.52);
+      c.lineTo(w*0.38,h*0.96); c.lineTo(w*0.74,h*0.42); c.lineTo(w*0.52,h*0.42);
+      c.closePath(); c.fill(); } },
+  circle:  { label:'disc', draw: (c,w,h)=>{ c.beginPath();
+      c.ellipse(w/2,h/2,w*0.40,h*0.40,0,0,Math.PI*2); c.fill(); } },
+  eye:     { label:'eye', draw: (c,w,h)=>{ c.beginPath();
+      c.moveTo(w*0.06,h*0.52); c.quadraticCurveTo(w*0.5,h*0.06,w*0.94,h*0.52);
+      c.quadraticCurveTo(w*0.5,h*0.96,w*0.06,h*0.52); c.closePath(); c.fill();
+      c.globalCompositeOperation='destination-out';
+      c.beginPath(); c.arc(w*0.5,h*0.52,Math.min(w,h)*0.16,0,Math.PI*2); c.fill();
+      c.globalCompositeOperation='source-over';
+      c.beginPath(); c.arc(w*0.5,h*0.52,Math.min(w,h)*0.07,0,Math.PI*2); c.fill(); } },
+};
+
+const mask = document.createElement('canvas');
+mask.width = COLS*CELL_W; mask.height = ROWS*CELL_H;
+const mctx = mask.getContext('2d');
+
+const out = document.getElementById('out');
+const meta = document.getElementById('meta');
+const input = document.getElementById('phrase');
+const shapeBar = document.getElementById('shapes');
+
+const params = new URLSearchParams(location.search);
+let current = shapes[params.get('shape')] ? params.get('shape') : 'heart';
+if(params.get('text')) input.value = params.get('text').slice(0,32);
+Object.keys(shapes).forEach(key=>{
+  const b=document.createElement('button');
+  b.className='shape'; b.type='button'; b.textContent=shapes[key].label;
+  b.setAttribute('aria-pressed', key===current ? 'true':'false');
+  b.onclick=()=>{ current=key;
+    [...shapeBar.children].forEach(n=>n.setAttribute('aria-pressed','false'));
+    b.setAttribute('aria-pressed','true'); render(); };
+  shapeBar.appendChild(b);
+});
+
+function lettersOf(phrase){
+  const glyphs = [...phrase].filter(ch=>/\S/.test(ch));
+  return glyphs.length ? glyphs : [...'LETTERS'];
+}
+
+function render(){
+  const phrase = input.value;
+  const p = c=>/\s/.test(c) ? '\u00b7' : c;
+
+  mctx.setTransform(1,0,0,1,0,0);
+  mctx.globalCompositeOperation='source-over';
+  mctx.clearRect(0,0,mask.width,mask.height);
+  mctx.fillStyle='#fff';
+  mctx.save();
+  const S=0.84;
+  mctx.translate(mask.width*(1-S)/2, mask.height*(1-S)/2);
+  mctx.scale(S,S);
+  shapes[current].draw(mctx, mask.width, mask.height, phrase);
+  mctx.restore();
+  const data = mctx.getImageData(0,0,mask.width,mask.height).data;
+
+  const glyphs = lettersOf(phrase);
+  let gi = 0;
+  const rows = [];
+  let ink = 0;
+  for(let y=0;y<ROWS;y++){
+    let line='';
+    for(let x=0;x<COLS;x++){
+      // 4 sample points inside the cell, 2x2
+      let hits=0;
+      for(const sx of [0.2,0.5,0.8]) for(const sy of [0.2,0.5,0.8]){
+        const px=Math.min(mask.width-1, Math.round(x*CELL_W + sx*CELL_W));
+        const py=Math.min(mask.height-1, Math.round(y*CELL_H + sy*CELL_H));
+        if(data[(py*mask.width+px)*4+3]>110) hits++;
+      }
+      const cov = hits/9;
+      const cell = (y*COLS+x);
+      const g = glyphs[cell % glyphs.length];
+      if(cov>=0.7){ line += g.toUpperCase(); ink++; }
+      else if(cov>=0.25){ line += g.toLowerCase(); ink++; }
+      else { line += ' '; }
+    }
+    rows.push(line.replace(/\s+$/,''));
+  }
+  // close pinholes: an empty cell walled in by neighbours gets a light letter
+  const grid = rows.map(r=>[...r].map(ch=>ch===' '?0:1));
+  for(let y=1;y<ROWS-1;y++) for(let x=1;x<COLS-1;x++){
+    if(grid[y][x]) continue;
+    let n=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+      if(!dy&&!dx) continue; n += grid[y+dy][x+dx];
+    }
+    if(n>=6){
+      const g = glyphs[(y*COLS+x) % glyphs.length].toLowerCase();
+      const line = rows[y].padEnd(COLS,' ');
+      rows[y] = line.substring(0,x)+g+line.substring(x+1);
+      grid[y][x] = 1;
+    }
+  }
+  const text = rows.map(r=>r.replace(/\s+$/,'')).join('\n');
+  out.textContent = text;
+  fit();
+  meta.textContent = COLS+' x '+ROWS+' cells, '+ink.toLocaleString()+' of '+
+    (COLS*ROWS).toLocaleString()+' inked, '+glyphs.length+' letters cycling. Copy it into any monospace box.';
+  out.dataset.text = text;
+  const n = [...input.value].length;
+  count.textContent = n + ' / 32 letters' + (n >= 28 ? ' \u2014 near the cap, the caption gets small' : '');
+  count.classList.toggle('warn', n >= 28);
+  return text;
+}
+
+function fit(){
+  const avail = out.clientWidth - 28;           // padding
+  if(avail <= 0) return;
+  const probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:100px ui-monospace,Menlo,monospace';
+  probe.textContent = 'M'.repeat(COLS);
+  document.body.appendChild(probe);
+  const per = probe.getBoundingClientRect().width / COLS / 100; // width per px of font-size
+  probe.remove();
+  const size = Math.max(3, Math.min(13, avail / (COLS * per)));
+  out.style.fontSize = size.toFixed(2) + 'px';
+}
+
+addEventListener('resize', fit);
+input.addEventListener('input', render);
+
+document.getElementById('copy').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(out.dataset.text||''); 
+    document.getElementById('copy').textContent='Copied';
+    setTimeout(()=>document.getElementById('copy').textContent='Copy the text',1200);
+  }catch(e){ out.focus(); }
+};
+/* ---- delivery sheet -------------------------------------------------
+   A silent <a download> is not a download. Inside an in-app browser there
+   is often no download manager behind the click, so nothing happens and the
+   visitor is left guessing. So the button always SHOWS the thing, and the
+   saving is a gesture the person can see themselves doing. */
+const modal = document.getElementById('modal');
+const mtitle = document.getElementById('mtitle');
+const mhint  = document.getElementById('mhint');
+const mbody  = document.getElementById('mbody');
+const mactions = document.getElementById('mactions');
+let sheetURL = null;
+
+function closeSheet(){
+  modal.hidden = true;
+  if(sheetURL){ setTimeout(()=>URL.revokeObjectURL(sheetURL), 500); sheetURL = null; }
+  mbody.textContent = ''; mactions.textContent = '';
+}
+document.getElementById('mclose').onclick = closeSheet;
+modal.addEventListener('click', e=>{ if(e.target === modal) closeSheet(); });
+addEventListener('keydown', e=>{ if(e.key === 'Escape' && !modal.hidden) closeSheet(); });
+
+function addAction(label, fn){
+  const b = document.createElement('button');
+  b.type='button'; b.className='act'; b.textContent=label; b.onclick=fn;
+  mactions.appendChild(b); return b;
+}
+function forceDownload(blob, name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; a.rel='noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+}
+
+const PAGE_URL = location.href.split('#')[0].split('?')[0];
+function openInBrowser(){
+  // Copy first: if the app blocks the jump, the address is already in hand.
+  try{ navigator.clipboard && navigator.clipboard.writeText(PAGE_URL); }catch(e){}
+  if(/Android/i.test(navigator.userAgent)){
+    const bare = PAGE_URL.replace(/^https?:\/\//,'');
+    location.href = 'intent://' + bare + '#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=' + encodeURIComponent(PAGE_URL) + ';end';
+  }else{
+    window.open(PAGE_URL,'_blank','noopener');
+  }
+  return PAGE_URL;
+}
+
+function openTextSheet(text){
+  const blob = new Blob([text],{type:'text/plain'});
+  closeSheet();
+  mtitle.textContent = 'The text';
+  mhint.innerHTML = 'Select all of it and copy, or use <b>Copy</b>. Paste it into any monospace box.';
+  const ta = document.createElement('textarea');
+  ta.className='outtxt'; ta.readOnly = true; ta.value = text; ta.spellcheck = false;
+  mbody.appendChild(ta);
+  addAction('Copy', async ()=>{
+    try{ await navigator.clipboard.writeText(text); }catch(e){ ta.focus(); ta.select(); document.execCommand && document.execCommand('copy'); }
+  });
+  addAction('Download .txt', ()=>forceDownload(blob,'letters-shape.txt'));
+  modal.hidden = false;
+  ta.focus(); ta.select();
+}
+
+document.getElementById('save').onclick = ()=>{ openTextSheet(out.dataset.text || ''); };
+document.getElementById('openb').onclick = ()=>openInBrowser();
+
+/* ---- which window am I in -------------------------------------------
+   Android app WebViews put "; wv" in the user agent. iOS app WebViews
+   drop "Safari" from it. Neither is a promise, so the test can also be
+   forced with ?inapp=1 and the address is copied by hand either way. */
+const INAPP = /;\s*wv\)/i.test(navigator.userAgent) ||
+  (/iPhone|iPad/i.test(navigator.userAgent) && !/Safari/i.test(navigator.userAgent)) ||
+  /[?&]inapp=1/.test(location.search);
+
+if(INAPP){
+  document.body.classList.add('in-app');
+  const n = document.getElementById('savenote');
+  if(n) n.innerHTML = '<b>This page is inside the app\u2019s window, so the control here is one: copy the address.</b> ' +
+    'The maker and the picture both render fine, and nothing is uploaded, but this window has no download manager and no image menu, ' +
+    'so saving does not happen from here. Press <b>Copy the address for Firefox</b>, paste it into Firefox, and save the picture there.';
+}
+
+document.getElementById('copyaddr').onclick = async ()=>{
+  let ok = false;
+  try{ await navigator.clipboard.writeText(PAGE_URL); ok = true; }
+  catch(e){}
+  const n = document.getElementById('savenote');
+  if(n) n.innerHTML = (ok ? '<b>Copied.</b> ' : '<b>Copy refused;</b> select it by hand: ') +
+    '<b>' + PAGE_URL + '</b> \u2014 paste it into Firefox, then press Make the picture there and save it.';
+};
+
+function cropGrid(text){
+  const rows = text.split('\n');
+  let L=1e9,R=-1,T=1e9,B=-1;
+  rows.forEach((r,y)=>{
+    if(!r.trim()) return;
+    T=Math.min(T,y); B=Math.max(B,y);
+    L=Math.min(L, r.length - r.trimStart().length);
+    R=Math.max(R, r.trimEnd().length - 1);
+  });
+  if(R<0) return { lines: rows, cols: COLS, rows: rows.length };
+  const lines = rows.slice(T,B+1).map(r=>r.padEnd(R+1,' ').slice(L,R+1));
+  return { lines, cols: R-L+1, rows: B-T+1, crop:{L,R,T,B} };
+}
+
+function drawPicture(text, phrase){
+  const cv = document.getElementById('png');
+  const W = cv.width, H = cv.height;
+  const g = cv.getContext('2d');
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#0b0b0d'; g.fillRect(0,0,W,H);
+
+  const { lines, cols, rows } = cropGrid(text);
+  const padx = 64, padTop = 48, padBottom = 104;   // bottom leaves room for the caption
+
+  g.font = '600 100px ui-monospace,Menlo,Consolas,monospace';
+  const per = g.measureText('M').width / 100;     // advance per px of font size
+  const boxW = W - 2*padx, boxH = H - padTop - padBottom;
+  const size = Math.max(3, Math.floor(Math.min(boxW/(cols*per), boxH/(rows*1.2))));
+  const lineH = size * 1.2;                        // cell is 1 wide by 2 tall, as in the mask
+
+  g.font = '600 ' + size + 'px ui-monospace,Menlo,Consolas,monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#e9e4d8';
+  const artH = rows*lineH;
+  const y0 = padTop + (boxH - artH)/2 + lineH/2;
+  lines.forEach((line,i)=>{ g.fillText(line, W/2, y0 + i*lineH); });
+
+  let cap = [...(phrase.trim() || 'letters')].join('\u2009').toUpperCase();
+  if(cap.length > 60) cap = cap.slice(0,60)+'\u2026';
+  let capSize = 28;
+  g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace';
+  while(capSize > 20 && g.measureText(cap).width > boxW){ capSize -= 2; g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace'; }
+  g.fillStyle = '#8a867c';
+  g.fillText(cap, W/2, H - 52);
+  return { canvas: cv, size, lineH, cols, rows };
+}
+
+function openPictureSheet(blob, name){
+  const file = new File([blob], name, {type:'image/png'});
+  closeSheet();
+  sheetURL = URL.createObjectURL(blob);
+  mtitle.textContent = 'The picture, 1200 x 630';
+  mhint.innerHTML = INAPP
+    ? 'This is the finished picture. In this window it will not save and a long press does nothing, so copy the address and open it in Firefox, or take a screenshot of exactly this.'
+    : 'Press and hold the picture, then choose <b>Save image</b> (or Share, then Save to Photos). ' +
+      'On a computer: right-click and Save image as. Inside an app that opens this page in its own window, neither works.';
+  const img = document.createElement('img');
+  img.className='outimg'; img.src = sheetURL; img.alt = 'Your phrase, drawn in letter shapes';
+  img.width = 1200; img.height = 630;
+  mbody.appendChild(img);
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    addAction('Share / save', ()=>{ navigator.share({files:[file]}).catch(()=>{}); });
+  }
+  if(INAPP){
+    addAction('Copy the address for Firefox', ()=>{ try{ navigator.clipboard && navigator.clipboard.writeText(PAGE_URL); }catch(e){}
+      mhint.innerHTML = 'Address copied: <b>' + PAGE_URL + '</b> Paste it into Firefox, press Make the picture there, and save it. This window cannot write a file.'; });
+  }else{
+    addAction('Download', ()=>forceDownload(blob, name));
+    addAction('Open in a real browser', ()=>{ const u = openInBrowser(); mhint.innerHTML = 'Asked the phone to open this page in your browser, and put the address on your clipboard in case it refused: <b>' + u + '</b>'; });
+  }
+  modal.hidden = false;
+  return sheetURL;
+}
+
+document.getElementById('savepng').onclick = ()=>{
+  const text = out.dataset.text || '';
+  const { canvas } = drawPicture(text, input.value);
+  const name = 'letters-' + current + '.png';
+  if(canvas.toBlob){
+    canvas.toBlob(blob=>openPictureSheet(blob, name), 'image/png');
+  }else{
+    const data = canvas.toDataURL('image/png').split(',')[1];
+    const bin = atob(data), arr = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    openPictureSheet(new Blob([arr],{type:'image/png'}), name);
+  }
+};
+
+const count = document.getElementById('count');
+input.addEventListener('input', render);
+render();
+
+// blind check hook: ?pngtest=1 measures the picture and writes the numbers into the DOM
+if(new URLSearchParams(location.search).get('pngtest')){
+  const text = render();
+  const { canvas, size, lineH, cols, rows } = drawPicture(text, input.value);
+  const g = canvas.getContext('2d');
+  const d = g.getImageData(0,0,canvas.width,canvas.height).data;
+  let L=1e9,R=-1,T=1e9,B=-1,ink=0;
+  const bg = [11,11,13];
+  for(let y=0;y<canvas.height;y++) for(let x=0;x<canvas.width;x++){
+    const i=(y*canvas.width+x)*4;
+    if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24){
+      ink++; if(x<L)L=x; if(x>R)R=x; if(y<T)T=y; if(y>B)B=y;
+    }
+  }
+  // caption band, measured separately so the small type is never a guess
+  let cL=1e9,cR=-1,cT=1e9,cB=-1;
+  for(let y=canvas.height-104;y<canvas.height;y++) for(let x=0;x<canvas.width;x++){
+    const i=(y*canvas.width+x)*4;
+    if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24){
+      if(x<cL)cL=x; if(x>cR)cR=x; if(y<cT)cT=y; if(y>cB)cB=y;
+    }
+  }
+  // coarse density map, so I can look at the picture without eyes
+  const CW = 48, CH = 24, map = [];
+  for(let cy=0;cy<CH;cy++){
+    let line='';
+    for(let cx=0;cx<CW;cx++){
+      let hits=0, tot=0;
+      for(let y=Math.floor(cy*canvas.height/CH); y<Math.floor((cy+1)*canvas.height/CH); y+=3)
+        for(let x=Math.floor(cx*canvas.width/CW); x<Math.floor((cx+1)*canvas.width/CW); x+=3){
+          const i=(y*canvas.width+x)*4; tot++;
+          if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24) hits++;
+        }
+      const r=hits/Math.max(1,tot);
+      line += r>0.45?'#': r>0.18?'*': r>0.05?'.':' ';
+    }
+    map.push(line);
+  }
+  const el = document.createElement('div'); el.id = 'pngtest'; el.dataset.map = map.join('|');
+  el.textContent = JSON.stringify({size, lineH, cols, rows, ink, L, R, T, B,
+    marginL:L, marginR:canvas.width-1-R, marginT:T, marginB:canvas.height-1-B,
+    lines:text.split('\n').length, capH:cB-cT+1, capW:cR-cL+1, capL:cL, capR:canvas.width-1-cR});
+  document.body.appendChild(el);
+}
+
+// blind check hook: ?uxtest=png | ?uxtest=txt drives the button and reports what the sheet did
+const ux = new URLSearchParams(location.search).get('uxtest');
+if(ux){
+  const say = o=>{ const el=document.createElement('div'); el.id='uxtest'; el.textContent=JSON.stringify(o); document.body.appendChild(el); };
+  const wait = ()=>new Promise(r=>{ let n=0; const iv=setInterval(()=>{ const img=mbody.querySelector('img'); if((img&&img.naturalWidth)||++n>50){ clearInterval(iv); r(img); } },100); });
+  if(ux==='png'){
+    document.getElementById('savepng').click();
+    wait().then(img=>say({ open:!modal.hidden, imgW:img?img.naturalWidth:0, imgH:img?img.naturalHeight:0,
+      scheme:img?img.src.slice(0,5):'', sheetVisible:modal.offsetHeight>0,
+      hint:mhint.textContent.slice(0,90), actions:[...mactions.children].map(b=>b.textContent) }));
+  } else if(ux==='bt'){
+    const vis = id=>{ const e=document.getElementById(id); return e?getComputedStyle(e).display:'missing'; };
+    say({ inapp:INAPP, openb:vis('openb'), copyaddr:vis('copyaddr'), savepng:vis('savepng'),
+      note:document.getElementById('savenote').textContent.slice(0,70) });
+  } else if(ux==='txt'){
+    document.getElementById('save').click();
+    const ta = mbody.querySelector('textarea');
+    say({ open:!modal.hidden, chars:ta?ta.value.length:0, rows:ta?ta.value.split('\n').length:0,
+      readOnly:ta?ta.readOnly:false, actions:[...mactions.children].map(b=>b.textContent) });
+  }
+}
+</script>
+</body>
+</html>
