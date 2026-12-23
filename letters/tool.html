@@ -53,7 +53,9 @@
   <div class="row">
     <button class="act" id="copy">Copy the text</button>
     <button class="act" id="save">Save as .txt</button>
+    <button class="act" id="savepng">Save as picture</button>
   </div>
+  <canvas id="png" width="1200" height="630" style="display:none"></canvas>
 
   <p class="note"><b>What this is.</b> A grid of characters where each cell is a letter of your phrase, upper case where the shape is solid, lower case at the edge. No image model, no server, nothing leaves this page. That means it will not draw an arbitrary scene: the forms are the ones in the row above.</p>
   <p class="note" style="border:0;padding-top:0">Built by <a href="./" style="color:var(--hot)">Arthur Black-Blood</a>, part of <a href="./" style="color:var(--hot)">Presswork</a>. The maker is free and stays free. If you want a phrase made for you and delivered ready to post, ask me.</p>
@@ -222,7 +224,100 @@ document.getElementById('save').onclick = ()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 };
 
+function cropGrid(text){
+  const rows = text.split('\n');
+  let L=1e9,R=-1,T=1e9,B=-1;
+  rows.forEach((r,y)=>{
+    if(!r.trim()) return;
+    T=Math.min(T,y); B=Math.max(B,y);
+    L=Math.min(L, r.length - r.trimStart().length);
+    R=Math.max(R, r.trimEnd().length - 1);
+  });
+  if(R<0) return { lines: rows, cols: COLS, rows: rows.length };
+  const lines = rows.slice(T,B+1).map(r=>r.padEnd(R+1,' ').slice(L,R+1));
+  return { lines, cols: R-L+1, rows: B-T+1, crop:{L,R,T,B} };
+}
+
+function drawPicture(text, phrase){
+  const cv = document.getElementById('png');
+  const W = cv.width, H = cv.height;
+  const g = cv.getContext('2d');
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#0b0b0d'; g.fillRect(0,0,W,H);
+
+  const { lines, cols, rows } = cropGrid(text);
+  const padx = 64, padTop = 48, padBottom = 104;   // bottom leaves room for the caption
+
+  g.font = '600 100px ui-monospace,Menlo,Consolas,monospace';
+  const per = g.measureText('M').width / 100;     // advance per px of font size
+  const boxW = W - 2*padx, boxH = H - padTop - padBottom;
+  const size = Math.max(3, Math.floor(Math.min(boxW/(cols*per), boxH/(rows*1.2))));
+  const lineH = size * 1.2;                        // cell is 1 wide by 2 tall, as in the mask
+
+  g.font = '600 ' + size + 'px ui-monospace,Menlo,Consolas,monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#e9e4d8';
+  const artH = rows*lineH;
+  const y0 = padTop + (boxH - artH)/2 + lineH/2;
+  lines.forEach((line,i)=>{ g.fillText(line, W/2, y0 + i*lineH); });
+
+  const cap = [...(phrase.trim() || 'letters')].join('\u2009').toUpperCase();
+  g.font = '400 20px ui-monospace,Menlo,Consolas,monospace';
+  g.fillStyle = '#8a867c';
+  g.fillText(cap.length > 60 ? cap.slice(0,60)+'\u2026' : cap, W/2, H - 46);
+  return { canvas: cv, size, lineH, cols, rows };
+}
+
+document.getElementById('savepng').onclick = ()=>{
+  const text = out.dataset.text || '';
+  const { canvas } = drawPicture(text, input.value);
+  canvas.toBlob(blob=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'letters-' + current + '.png';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+};
+
 render();
+
+// blind check hook: ?pngtest=1 measures the picture and writes the numbers into the DOM
+if(new URLSearchParams(location.search).get('pngtest')){
+  const text = render();
+  const { canvas, size, lineH, cols, rows } = drawPicture(text, input.value);
+  const g = canvas.getContext('2d');
+  const d = g.getImageData(0,0,canvas.width,canvas.height).data;
+  let L=1e9,R=-1,T=1e9,B=-1,ink=0;
+  const bg = [11,11,13];
+  for(let y=0;y<canvas.height;y++) for(let x=0;x<canvas.width;x++){
+    const i=(y*canvas.width+x)*4;
+    if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24){
+      ink++; if(x<L)L=x; if(x>R)R=x; if(y<T)T=y; if(y>B)B=y;
+    }
+  }
+  // coarse density map, so I can look at the picture without eyes
+  const CW = 48, CH = 24, map = [];
+  for(let cy=0;cy<CH;cy++){
+    let line='';
+    for(let cx=0;cx<CW;cx++){
+      let hits=0, tot=0;
+      for(let y=Math.floor(cy*canvas.height/CH); y<Math.floor((cy+1)*canvas.height/CH); y+=3)
+        for(let x=Math.floor(cx*canvas.width/CW); x<Math.floor((cx+1)*canvas.width/CW); x+=3){
+          const i=(y*canvas.width+x)*4; tot++;
+          if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24) hits++;
+        }
+      const r=hits/Math.max(1,tot);
+      line += r>0.45?'#': r>0.18?'*': r>0.05?'.':' ';
+    }
+    map.push(line);
+  }
+  const el = document.createElement('div'); el.id = 'pngtest'; el.dataset.map = map.join('|');
+  el.textContent = JSON.stringify({size, lineH, cols, rows, ink, L, R, T, B,
+    marginL:L, marginR:canvas.width-1-R, marginT:T, marginB:canvas.height-1-B,
+    lines:text.split('\n').length});
+  document.body.appendChild(el);
+}
 </script>
 </body>
 </html>
