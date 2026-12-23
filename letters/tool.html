@@ -261,10 +261,13 @@ function drawPicture(text, phrase){
   const y0 = padTop + (boxH - artH)/2 + lineH/2;
   lines.forEach((line,i)=>{ g.fillText(line, W/2, y0 + i*lineH); });
 
-  const cap = [...(phrase.trim() || 'letters')].join('\u2009').toUpperCase();
-  g.font = '400 20px ui-monospace,Menlo,Consolas,monospace';
+  let cap = [...(phrase.trim() || 'letters')].join('\u2009').toUpperCase();
+  if(cap.length > 60) cap = cap.slice(0,60)+'\u2026';
+  let capSize = 28;
+  g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace';
+  while(capSize > 16 && g.measureText(cap).width > boxW){ capSize -= 2; g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace'; }
   g.fillStyle = '#8a867c';
-  g.fillText(cap.length > 60 ? cap.slice(0,60)+'\u2026' : cap, W/2, H - 46);
+  g.fillText(cap, W/2, H - 52);
   return { canvas: cv, size, lineH, cols, rows };
 }
 
