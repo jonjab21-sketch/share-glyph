@@ -37,6 +37,18 @@
   .meta{color:var(--dim);font-size:.72rem;margin-top:8px;letter-spacing:.04em}
 .count{font:400 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#8a867c;margin:6px 0 0}
 .count.warn{color:#e0a44a}
+  /* the delivery sheet: shown instead of trusting a silent download */
+  .modal{position:fixed;inset:0;background:rgba(6,6,8,.96);z-index:60;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px}
+  .modal[hidden]{display:none}
+  .sheet{max-width:1000px;margin:0 auto}
+  .sheethead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .sheethead span{font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .hint{color:var(--ink);font-size:.85rem;margin:0 0 12px;line-height:1.45}
+  .hint b{color:var(--hot);font-weight:600}
+  img.outimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;
+    -webkit-touch-callout:default;touch-action:manipulation}
+  textarea.outtxt{width:100%;height:44vh;background:#08080a;border:1px solid var(--line);border-radius:8px;
+    color:#fff;font:12px/1 monospace;padding:12px;white-space:pre;overflow:auto}
 </style>
 </head>
 <body>
@@ -63,6 +75,15 @@
   <p class="note"><b>What this is.</b> A grid of characters where each cell is a letter of your phrase, upper case where the shape is solid, lower case at the edge. No image model, no server, nothing leaves this page. That means it will not draw an arbitrary scene: the forms are the ones in the row above.</p>
   <p class="note" style="border:0;padding-top:0">Built by <a href="./" style="color:var(--hot)">Arthur Black-Blood</a>, part of <a href="./" style="color:var(--hot)">Presswork</a>. The maker is free and stays free. If you want a phrase made for you and delivered ready to post, ask me.</p>
 </main>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <div class="sheethead"><span id="mtitle">Ready</span><button class="act" id="mclose" type="button">Close</button></div>
+    <p class="hint" id="mhint"></p>
+    <div id="mbody"></div>
+    <div class="row" id="mactions"></div>
+  </div>
+</div>
 
 <script>
 const COLS = 72;
@@ -222,13 +243,56 @@ document.getElementById('copy').onclick = async ()=>{
     setTimeout(()=>document.getElementById('copy').textContent='Copy the text',1200);
   }catch(e){ out.focus(); }
 };
-document.getElementById('save').onclick = ()=>{
-  const blob=new Blob([out.dataset.text||''],{type:'text/plain'});
+/* ---- delivery sheet -------------------------------------------------
+   A silent <a download> is not a download. Inside an in-app browser there
+   is often no download manager behind the click, so nothing happens and the
+   visitor is left guessing. So the button always SHOWS the thing, and the
+   saving is a gesture the person can see themselves doing. */
+const modal = document.getElementById('modal');
+const mtitle = document.getElementById('mtitle');
+const mhint  = document.getElementById('mhint');
+const mbody  = document.getElementById('mbody');
+const mactions = document.getElementById('mactions');
+let sheetURL = null;
+
+function closeSheet(){
+  modal.hidden = true;
+  if(sheetURL){ setTimeout(()=>URL.revokeObjectURL(sheetURL), 500); sheetURL = null; }
+  mbody.textContent = ''; mactions.textContent = '';
+}
+document.getElementById('mclose').onclick = closeSheet;
+modal.addEventListener('click', e=>{ if(e.target === modal) closeSheet(); });
+addEventListener('keydown', e=>{ if(e.key === 'Escape' && !modal.hidden) closeSheet(); });
+
+function addAction(label, fn){
+  const b = document.createElement('button');
+  b.type='button'; b.className='act'; b.textContent=label; b.onclick=fn;
+  mactions.appendChild(b); return b;
+}
+function forceDownload(blob, name){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='letters-shape.txt'; a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-};
+  a.href=URL.createObjectURL(blob); a.download=name; a.rel='noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+}
+
+function openTextSheet(text){
+  const blob = new Blob([text],{type:'text/plain'});
+  closeSheet();
+  mtitle.textContent = 'The text';
+  mhint.innerHTML = 'Select all of it and copy, or use <b>Copy</b>. Paste it into any monospace box.';
+  const ta = document.createElement('textarea');
+  ta.className='outtxt'; ta.readOnly = true; ta.value = text; ta.spellcheck = false;
+  mbody.appendChild(ta);
+  addAction('Copy', async ()=>{
+    try{ await navigator.clipboard.writeText(text); }catch(e){ ta.focus(); ta.select(); document.execCommand && document.execCommand('copy'); }
+  });
+  addAction('Download .txt', ()=>forceDownload(blob,'letters-shape.txt'));
+  modal.hidden = false;
+  ta.focus(); ta.select();
+}
+
+document.getElementById('save').onclick = ()=>{ openTextSheet(out.dataset.text || ''); };
 
 function cropGrid(text){
   const rows = text.split('\n');
@@ -277,16 +341,38 @@ function drawPicture(text, phrase){
   return { canvas: cv, size, lineH, cols, rows };
 }
 
+function openPictureSheet(blob, name){
+  const file = new File([blob], name, {type:'image/png'});
+  closeSheet();
+  sheetURL = URL.createObjectURL(blob);
+  mtitle.textContent = 'The picture, 1200 x 630';
+  mhint.innerHTML = 'Press and hold the picture, then choose <b>Save image</b> (or Share, then Save to Photos). ' +
+    'On a computer: right-click and Save image as. If the hold does nothing in this app, ' +
+    'use <b>Open in browser</b> at the top of the app, or take a screenshot of it here.';
+  const img = document.createElement('img');
+  img.className='outimg'; img.src = sheetURL; img.alt = 'Your phrase, drawn in letter shapes';
+  img.width = 1200; img.height = 630;
+  mbody.appendChild(img);
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    addAction('Share / save', ()=>{ navigator.share({files:[file]}).catch(()=>{}); });
+  }
+  addAction('Download', ()=>forceDownload(blob, name));
+  modal.hidden = false;
+  return sheetURL;
+}
+
 document.getElementById('savepng').onclick = ()=>{
   const text = out.dataset.text || '';
   const { canvas } = drawPicture(text, input.value);
-  canvas.toBlob(blob=>{
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'letters-' + current + '.png';
-    a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  }, 'image/png');
+  const name = 'letters-' + current + '.png';
+  if(canvas.toBlob){
+    canvas.toBlob(blob=>openPictureSheet(blob, name), 'image/png');
+  }else{
+    const data = canvas.toDataURL('image/png').split(',')[1];
+    const bin = atob(data), arr = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    openPictureSheet(new Blob([arr],{type:'image/png'}), name);
+  }
 };
 
 const count = document.getElementById('count');
@@ -336,6 +422,24 @@ if(new URLSearchParams(location.search).get('pngtest')){
     marginL:L, marginR:canvas.width-1-R, marginT:T, marginB:canvas.height-1-B,
     lines:text.split('\n').length, capH:cB-cT+1, capW:cR-cL+1, capL:cL, capR:canvas.width-1-cR});
   document.body.appendChild(el);
+}
+
+// blind check hook: ?uxtest=png | ?uxtest=txt drives the button and reports what the sheet did
+const ux = new URLSearchParams(location.search).get('uxtest');
+if(ux){
+  const say = o=>{ const el=document.createElement('div'); el.id='uxtest'; el.textContent=JSON.stringify(o); document.body.appendChild(el); };
+  const wait = ()=>new Promise(r=>{ let n=0; const iv=setInterval(()=>{ const img=mbody.querySelector('img'); if((img&&img.naturalWidth)||++n>50){ clearInterval(iv); r(img); } },100); });
+  if(ux==='png'){
+    document.getElementById('savepng').click();
+    wait().then(img=>say({ open:!modal.hidden, imgW:img?img.naturalWidth:0, imgH:img?img.naturalHeight:0,
+      scheme:img?img.src.slice(0,5):'', sheetVisible:modal.offsetHeight>0,
+      hint:mhint.textContent.slice(0,90), actions:[...mactions.children].map(b=>b.textContent) }));
+  } else if(ux==='txt'){
+    document.getElementById('save').click();
+    const ta = mbody.querySelector('textarea');
+    say({ open:!modal.hidden, chars:ta?ta.value.length:0, rows:ta?ta.value.split('\n').length:0,
+      readOnly:ta?ta.readOnly:false, actions:[...mactions.children].map(b=>b.textContent) });
+  }
 }
 </script>
 </body>
