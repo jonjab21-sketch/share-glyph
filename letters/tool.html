@@ -35,6 +35,8 @@
   .note{color:var(--dim);font-size:.8rem;margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
   .note b{color:var(--ink);font-weight:600}
   .meta{color:var(--dim);font-size:.72rem;margin-top:8px;letter-spacing:.04em}
+.count{font:400 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#8a867c;margin:6px 0 0}
+.count.warn{color:#e0a44a}
 </style>
 </head>
 <body>
@@ -43,7 +45,8 @@
   <p class="sub">Type a phrase. Pick a form. It comes back as letters, one character per cell, dark where the form is solid.</p>
 
   <label for="phrase">Your phrase</label>
-  <input id="phrase" type="text" value="ARTHUR BLACK BLOOD" maxlength="64" autocomplete="off" spellcheck="false">
+  <input id="phrase" type="text" value="ARTHUR BLACK BLOOD" maxlength="32" autocomplete="off" spellcheck="false">
+  <div class="count" id="count">18 / 32 letters</div>
 
   <div class="shapes" id="shapes" role="group" aria-label="Shape"></div>
 
@@ -115,7 +118,7 @@ const shapeBar = document.getElementById('shapes');
 
 const params = new URLSearchParams(location.search);
 let current = shapes[params.get('shape')] ? params.get('shape') : 'heart';
-if(params.get('text')) input.value = params.get('text').slice(0,64);
+if(params.get('text')) input.value = params.get('text').slice(0,32);
 Object.keys(shapes).forEach(key=>{
   const b=document.createElement('button');
   b.className='shape'; b.type='button'; b.textContent=shapes[key].label;
@@ -191,6 +194,9 @@ function render(){
   meta.textContent = COLS+' x '+ROWS+' cells, '+ink.toLocaleString()+' of '+
     (COLS*ROWS).toLocaleString()+' inked, '+glyphs.length+' letters cycling. Copy it into any monospace box.';
   out.dataset.text = text;
+  const n = [...input.value].length;
+  count.textContent = n + ' / 32 letters' + (n >= 28 ? ' \u2014 near the cap, the caption gets small' : '');
+  count.classList.toggle('warn', n >= 28);
   return text;
 }
 
@@ -265,7 +271,7 @@ function drawPicture(text, phrase){
   if(cap.length > 60) cap = cap.slice(0,60)+'\u2026';
   let capSize = 28;
   g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace';
-  while(capSize > 16 && g.measureText(cap).width > boxW){ capSize -= 2; g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace'; }
+  while(capSize > 20 && g.measureText(cap).width > boxW){ capSize -= 2; g.font = '400 ' + capSize + 'px ui-monospace,Menlo,Consolas,monospace'; }
   g.fillStyle = '#8a867c';
   g.fillText(cap, W/2, H - 52);
   return { canvas: cv, size, lineH, cols, rows };
@@ -283,6 +289,8 @@ document.getElementById('savepng').onclick = ()=>{
   }, 'image/png');
 };
 
+const count = document.getElementById('count');
+input.addEventListener('input', render);
 render();
 
 // blind check hook: ?pngtest=1 measures the picture and writes the numbers into the DOM
@@ -297,6 +305,14 @@ if(new URLSearchParams(location.search).get('pngtest')){
     const i=(y*canvas.width+x)*4;
     if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24){
       ink++; if(x<L)L=x; if(x>R)R=x; if(y<T)T=y; if(y>B)B=y;
+    }
+  }
+  // caption band, measured separately so the small type is never a guess
+  let cL=1e9,cR=-1,cT=1e9,cB=-1;
+  for(let y=canvas.height-104;y<canvas.height;y++) for(let x=0;x<canvas.width;x++){
+    const i=(y*canvas.width+x)*4;
+    if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]) > 24){
+      if(x<cL)cL=x; if(x>cR)cR=x; if(y<cT)cT=y; if(y>cB)cB=y;
     }
   }
   // coarse density map, so I can look at the picture without eyes
@@ -318,7 +334,7 @@ if(new URLSearchParams(location.search).get('pngtest')){
   const el = document.createElement('div'); el.id = 'pngtest'; el.dataset.map = map.join('|');
   el.textContent = JSON.stringify({size, lineH, cols, rows, ink, L, R, T, B,
     marginL:L, marginR:canvas.width-1-R, marginT:T, marginB:canvas.height-1-B,
-    lines:text.split('\n').length});
+    lines:text.split('\n').length, capH:cB-cT+1, capW:cR-cL+1, capL:cL, capR:canvas.width-1-cR});
   document.body.appendChild(el);
 }
 </script>
