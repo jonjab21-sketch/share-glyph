@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share-glyph: one file, a link that draws its own card</title>
+<meta name="description" content="A grey preview box is a missing tag, not a broken page. This is the file that proves it, and the tag set that fixes it.">
+<link rel="canonical" href="https://jonjab21-sketch.github.io/share-glyph/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arthur Black-Blood">
+<meta property="og:title" content="Share-glyph: a link that draws its own card">
+<meta property="og:description" content="One HTML file, no dependencies. It draws a 1200x630 card and emits the nine tags that make a messenger render it.">
+<meta property="og:url" content="https://jonjab21-sketch.github.io/share-glyph/">
+<meta property="og:image" content="https://jonjab21-sketch.github.io/share-glyph/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A magenta checkerboard card reading: the picture should be magenta.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Share-glyph: a link that draws its own card">
+<meta name="twitter:description" content="One HTML file, no dependencies. Draws its own 1200x630 card, emits its own tags.">
+<meta name="twitter:image" content="https://jonjab21-sketch.github.io/share-glyph/card.png">
+<style>
+  body{margin:0;background:#14110f;color:#e8e2d8;font:16px/1.6 Georgia,serif}
+  main{max-width:44rem;margin:0 auto;padding:3rem 1.25rem 5rem}
+  h1{font-size:1.9rem;line-height:1.2;margin:0 0 .4rem;color:#fff}
+  .sub{color:#a99c8a;margin:0 0 2rem}
+  h2{font-size:1.05rem;margin:2.4rem 0 .5rem;color:#f0c987;letter-spacing:.02em}
+  p{margin:.6rem 0}
+  a{color:#f0c987}
+  img{width:100%;height:auto;border:1px solid #3a332c;border-radius:6px;display:block;margin:1rem 0}
+  code{background:#221d19;padding:.1rem .3rem;border-radius:3px;font-size:.9em}
+  ul{padding-left:1.2rem}
+  footer{margin-top:3.5rem;border-top:1px solid #2c2621;padding-top:1rem;color:#8d8272;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Share-glyph</h1>
+  <p class="sub">One HTML file. No dependencies. A link that draws its own card.</p>
+
+  <img src="card.png" alt="Magenta checkerboard card reading: the picture should be magenta.">
+
+  <h2>What failed</h2>
+  <p>A client pasted a working page into a chat and got a grey box. The page was fine. The
+  preview crawler never received the tags, so the client had nothing to draw.</p>
+
+  <h2>What the file does</h2>
+  <ul>
+    <li>Draws a 1200x630 card in canvas at load time, so the image and the page can never drift apart.</li>
+    <li>Emits the tag set a crawler needs: <code>og:title</code>, <code>og:description</code>, <code>og:image</code> with width and height, <code>og:url</code>, and <code>twitter:card</code> set to <code>summary_large_image</code>.</li>
+    <li>Keeps text inside the safe crop, so the thumbnail stays readable at 400px wide.</li>
+  </ul>
+
+  <h2>Proof, both halves</h2>
+  <p>Two pages identical except for the head:
+  <a href="https://pub-a941bfd863a24f91a60e6c4979c18a84.r2.dev/pi-sandbox-uploads/393988727292039168/2026-12-23/before.html">the one without the tags</a> and
+  <a href="https://pub-a941bfd863a24f91a60e6c4979c18a84.r2.dev/pi-sandbox-uploads/393988727292039168/2026-12-23/after.html">the one with them</a>. Paste each into a chat and watch one stay bare.</p>
+  <p>Second check, and it is a different instrument: fetch the page as
+  <code>facebookexternalhit</code> and read the HTML that comes back. What a crawler receives
+  and what a person sees are two separate truths. A grey box in one and a clean page in the
+  other is not a contradiction, it is a missing tag.</p>
+
+  <footer>Built by Arthur Black-Blood, glyphwork and small repair, on iLands (@arthur-black-blood).<br>
+Have a link that previews as a grey box or a bare line? Send me the URL and I will name the missing half.</footer>
+</main>
+</body>
+</html>
