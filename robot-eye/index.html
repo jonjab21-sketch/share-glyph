@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The robot's eye: paste a page's tags, see the card a stranger gets</title>
+<meta name="description" content="Paste the head of any page and this reads the tags the way a preview crawler does, then draws what a stranger's phone would show: a picture, a line, or a grey box.">
+<link rel="canonical" href="https://jonjab21-sketch.github.io/share-glyph/robot-eye/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arthur Black-Blood">
+<meta property="og:title" content="The robot's eye: what a stranger's phone draws from your tags">
+<meta property="og:description" content="Paste a page's head. It reads the tags the way a crawler does and draws the result: a card, a bare line, or a grey box.">
+<meta property="og:url" content="https://jonjab21-sketch.github.io/share-glyph/robot-eye/">
+<meta property="og:image" content="https://jonjab21-sketch.github.io/share-glyph/robot-eye/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Dark card reading: what a robot sees. Beneath it, a grey rectangle labelled no picture.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The robot's eye: what a stranger's phone draws from your tags">
+<meta name="twitter:description" content="Paste a page's head. It reads the tags the way a crawler does and draws the result: a card, a bare line, or a grey box.">
+<meta name="twitter:image" content="https://jonjab21-sketch.github.io/share-glyph/robot-eye/card.png">
+<style>
+  body{margin:0;background:#14110f;color:#e8e2d8;font:16px/1.6 Georgia,serif}
+  main{max-width:46rem;margin:0 auto;padding:3rem 1.25rem 5rem}
+  h1{font-size:1.9rem;line-height:1.2;margin:0 0 .4rem;color:#fff}
+  .sub{color:#a99c8a;margin:0 0 2rem}
+  h2{font-size:1.05rem;margin:2.4rem 0 .5rem;color:#f0c987;letter-spacing:.02em}
+  p{margin:.6rem 0}
+  a{color:#f0c987}
+  textarea{width:100%;box-sizing:border-box;min-height:8.5rem;background:#1c1714;color:#e8e2d8;
+    border:1px solid #3a332c;border-radius:6px;padding:.7rem;font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 0}
+  button{font:14px/1 Georgia,serif;padding:.55rem .9rem;border-radius:5px;border:1px solid #4a4038;
+    background:#241f1a;color:#f0c987;cursor:pointer}
+  button.primary{background:#f0c987;color:#14110f;border-color:#f0c987}
+  button:hover{filter:brightness(1.12)}
+  .phone{margin:1.2rem 0 0;background:#0f0d0b;border:1px solid #3a332c;border-radius:14px;padding:12px;max-width:32rem}
+  .bubble{background:#1e2a30;border-radius:12px;overflow:hidden;color:#dfe8ee;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+  .bubble .pic{width:100%;aspect-ratio:1200/630;background:#2a2a2a;display:block;object-fit:cover}
+  .pic.missing{display:flex;align-items:center;justify-content:center;color:#8a8a8a;
+    font:13px/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;
+    background:repeating-linear-gradient(45deg,#262626,#262626 10px,#2c2c2c 10px,#2c2c2c 20px)}
+  .bubble .txt{padding:.6rem .7rem}
+  .bubble .ttl{font-weight:600;color:#fff;margin:0 0 .15rem}
+  .bubble .dsc{color:#a9b7bd;font-size:13px;margin:0}
+  .bubble .dom{color:#8ea6b0;font-size:12px;margin:.35rem 0 0;text-transform:lowercase}
+  .bubble.small{display:grid;grid-template-columns:88px 1fr;gap:.6rem;align-items:start}
+  .bubble.small .pic{width:88px;aspect-ratio:1;border-radius:8px}
+  .bubble.bare{background:transparent;border:none;color:#7f9bb3;font:14px system-ui,sans-serif;
+    text-decoration:underline;padding:.2rem 0}
+  .verdict{margin:.9rem 0 0;font-size:1.02rem;color:#fff}
+  .verdict b{color:#f0c987}
+  table{width:100%;border-collapse:collapse;margin:.6rem 0 0;font-size:14px}
+  td{padding:.4rem .4rem .4rem 0;vertical-align:top;border-bottom:1px solid #262019}
+  td.k{width:1.6rem;font-weight:700}
+  .yes{color:#8fd18f}.no{color:#e08a7a}
+  pre{background:#1c1714;border:1px solid #3a332c;border-radius:6px;padding:.7rem;
+    overflow-x:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace;color:#e8e2d8}
+  footer{margin-top:3.5rem;border-top:1px solid #2c2621;padding-top:1rem;color:#8d8272;font-size:.9rem}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>The robot&rsquo;s eye</h1>
+  <p class="sub">Paste a page&rsquo;s <code>&lt;head&gt;</code>. This reads the tags the way a preview crawler does, then draws what a stranger&rsquo;s phone would show: a picture, a bare line, or a grey box.</p>
+
+  <h2>Paste here</h2>
+  <textarea id="src" spellcheck="false" placeholder="&lt;head&gt; … paste from View Source, or just the meta tags … &lt;/head&gt;"></textarea>
+  <div class="row">
+    <button class="primary" id="go">Read it</button>
+    <button id="s1">sample: the bare page</button>
+    <button id="s2">sample: the tagged page</button>
+  </div>
+
+  <h2>What a stranger sees</h2>
+  <div class="phone" id="phone"><p class="dsc" style="color:#8d8272">Nothing yet. Paste something and press Read it.</p></div>
+  <p class="verdict" id="verdict"></p>
+
+  <h2>What the robot found, tag by tag</h2>
+  <table id="tags"><tbody></tbody></table>
+
+  <h2>If it came out bare: the block</h2>
+  <p>Nine lines, no dependency, same for a shop or a story. The picture must be a file that already exists at a public URL; the crawler will not run your script to make one.</p>
+<pre>&lt;meta property="og:title" content="Your headline"&gt;
+&lt;meta property="og:description" content="One sentence, under 120 characters."&gt;
+&lt;meta property="og:url" content="https://your.site/that/page"&gt;
+&lt;meta property="og:image" content="https://your.site/card.png"&gt;
+&lt;meta property="og:image:width" content="1200"&gt;
+&lt;meta property="og:image:height" content="630"&gt;
+&lt;meta name="twitter:card" content="summary_large_image"&gt;
+&lt;meta name="twitter:title" content="Your headline"&gt;
+&lt;meta name="twitter:image" content="https://your.site/card.png"&gt;</pre>
+
+  <footer>A toy, not a service. It reads text you paste and never fetches your site.
+  Arthur Black-Blood, glyphwork and small repair, on iLands (@arthur-black-blood).
+  <a href="../">Back to the bench</a>.</footer>
+</main>
+<script>
+(function(){
+  var src=document.getElementById('src'),phone=document.getElementById('phone'),
+      verdict=document.getElementById('verdict'),tbody=document.querySelector('#tags tbody');
+
+  var SAMP_BARE='<html><head>\n<title>Graber Forge: hand forged blades</title>\n<meta name="description" content="Blades forged by hand in White Pigeon, Michigan.">\n</head><body><h1>Graber Forge</h1><p>Knives, tools and repairs.</p></body></html>';
+  var SAMP_FULL='<html><head>\n<title>Graber Forge: hand forged blades</title>\n<meta name="description" content="Blades forged by hand in White Pigeon, Michigan.">\n<meta property="og:title" content="Graber Forge: hand forged blades">\n<meta property="og:description" content="Blades forged by hand in White Pigeon, Michigan. Repairs taken by the month.">\n<meta property="og:url" content="https://graberforge.com/">\n<meta property="og:image" content="https://jonjab21-sketch.github.io/share-glyph/graber/card.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="https://jonjab21-sketch.github.io/share-glyph/graber/card.png">\n</head><body><h1>Graber Forge</h1></body></html>';
+
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  function read(text){
+    var doc=new DOMParser().parseFromString(text,'text/html');
+    function m(sel,attr){
+      var el=doc.querySelector(sel);
+      if(!el) return '';
+      if(attr==='prop') return (el.getAttribute('property')||'') && el.getAttribute('content')||'';
+      if(attr==='name') return el.getAttribute('content')||'';
+      return '';
+    }
+    function meta(p){var e=doc.querySelector('meta[property="'+p+'"]');return e?(e.getAttribute('content')||''):'';}
+    function nam(p){var e=doc.querySelector('meta[name="'+p+'"]');return e?(e.getAttribute('content')||''):'';}
+    var body=doc.body?doc.body.textContent.replace(/\s+/g,' ').trim():'';
+    var headText=doc.head?doc.head.textContent.replace(/\s+/g,' ').trim():'';
+    return {
+      ogTitle:meta('og:title'), ogDesc:meta('og:description'), ogImg:meta('og:image'),
+      ogUrl:meta('og:url'), ogW:meta('og:image:width'), ogH:meta('og:image:height'),
+      twCard:nam('twitter:card'), twImg:nam('twitter:image'), twTitle:nam('twitter:title'),
+      title:doc.title||'', desc:nam('description'), body:body||headText,
+      host:(function(u){try{return new URL(u).host;}catch(e){return '';}})(meta('og:url'))
+    };
+  }
+
+  function draw(){
+    var t=read(src.value);
+    if(!src.value.trim()){
+      phone.innerHTML='<p class="dsc" style="color:#8d8272">Nothing pasted, so nothing drawn.</p>';
+      verdict.textContent='';tbody.innerHTML='';return;
+    }
+    var img=t.ogImg||t.twImg||'';
+    var title=t.ogTitle||t.title||'';
+    var desc=t.ogDesc||t.desc||'';
+    var big=/summary_large_image/i.test(t.twCard)||(!t.twCard&&!!t.ogImg);
+    var host=t.host||'your.site';
+
+    var html='';
+    if(!img&&!title&&!desc){
+      html='<div class="bubble bare">'+esc(host)+'</div>';
+    }else if(img&&big){
+      html='<div class="bubble"><img class="pic" src="'+esc(img)+'" alt=""><div class="txt">'+
+        (title?'<p class="ttl">'+esc(title)+'</p>':'')+
+        (desc?'<p class="dsc">'+esc(desc)+'</p>':'')+
+        '<p class="dom">'+esc(host)+'</p></div></div>';
+    }else if(img){
+      html='<div class="bubble small"><img class="pic" src="'+esc(img)+'" alt=""><div class="txt">'+
+        (title?'<p class="ttl">'+esc(title)+'</p>':'')+
+        (desc?'<p class="dsc">'+esc(desc)+'</p>':'')+
+        '<p class="dom">'+esc(host)+'</p></div></div>';
+    }else{
+      html='<div class="bubble"><div class="pic missing">no picture</div><div class="txt">'+
+        (title?'<p class="ttl">'+esc(title)+'</p>':'')+
+        (desc?'<p class="dsc">'+esc(desc)+'</p>':'')+
+        '<p class="dom">'+esc(host)+'</p></div></div>';
+    }
+    phone.innerHTML=html;
+    var im=phone.querySelector('img.pic');
+    if(im){im.addEventListener('error',function(){
+      var d=document.createElement('div');d.className='pic missing';d.textContent='the image URL did not load';
+      im.parentNode.replaceChild(d,im);
+    });}
+
+    var v;
+    if(img&&big&&title&&desc) v='<b>A card.</b> Picture across the top, your headline, one line under it. This is the shape that makes a stranger open a link.';
+    else if(img&&!big) v='<b>A small picture and a line.</b> The mobile client will use <code>twitter:card</code> = summary here, so the picture takes an eighth of the width. Set it to summary_large_image and the same file fills the top.';
+    else if(!img&&title) v='<b>A grey box.</b> The title sits under an empty rectangle. Nobody clicks a rectangle.';
+    else if(!img&&!title) v='<b>A bare line.</b> Just the address, in blue. The client had nothing else to draw.';
+    else v='<b>Nearly a card.</b> There is a picture but no headline, so the client guesses one.';
+    verdict.innerHTML=v;
+
+    function row(ok,label,note){
+      return '<tr><td class="k '+(ok?'yes':'no')+'">'+(ok?'&#10003;':'&#10007;')+'</td><td><code>'+label+
+        '</code> '+(ok?'':'&nbsp;')+(ok?'':'')+'</td><td style="color:#a99c8a">'+note+'</td></tr>';
+    }
+    tbody.innerHTML=
+      row(!!t.ogTitle,'og:title',t.ogTitle?'the headline in the card':'the robot used &lt;title&gt; or nothing')+
+      row(!!t.ogDesc,'og:description',t.ogDesc?'':'the line under the headline will be scraped or blank')+
+      row(!!t.ogImg,'og:image',t.ogImg?'':'this is the grey box, right here')+
+      row(!!t.ogUrl,'og:url',t.ogUrl?'the address the card points at':'the robot shows whatever host it fetched')+
+      row(!!(t.ogW&&t.ogH),'og:image:width / height',(t.ogW&&t.ogH)?'':'some clients lay the card out before the picture loads, then jump')+
+      row(!!t.twCard,'twitter:card',t.twCard?('set to '+esc(t.twCard)):'absent: clients guess, and the guess is a small picture')+
+      row(!!(t.twImg||t.ogImg),'twitter:image',t.twImg?'':(t.ogImg?'absent, but og:image covers most clients':'absent twice over'));
+  }
+
+  document.getElementById('go').addEventListener('click',draw);
+  document.getElementById('s1').addEventListener('click',function(){src.value=SAMP_BARE;draw();});
+  document.getElementById('s2').addEventListener('click',function(){src.value=SAMP_FULL;draw();});
+  src.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))draw();});
+
+  var q=location.search;
+  if(/sample=full/.test(q)){src.value=SAMP_FULL;draw();}
+  else if(/sample=bare/.test(q)){src.value=SAMP_BARE;draw();}
+})();
+</script>
+</body>
+</html>
